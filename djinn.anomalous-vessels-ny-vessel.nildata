@@ -1,0 +1,30 @@
+nildata 1
+object
+  schema is "djinn.project.v1"
+  name is "anomalous-vessels-ny-vessel"
+  version is "v1-rc.1"
+  build is an object
+    driver is "project-unit"
+    licenseFile is "license"
+    versionFile is "version"
+    packageFiles is an array
+      item is "entry.S"
+      item is "readme.md"
+      item is "reply.matrix"
+      item is "vessel.ld"
+      item is "vessel.ny"
+    end array
+    command is an array
+      item is "../../djinn"
+      item is "run"
+      item is "--"
+      item is "ny-vessel-image"
+    end array
+    test is an array
+      item is "../../djinn"
+      item is "run"
+      item is "--"
+      item is "ny-vessel-smoke"
+    end array
+  end object
+end object
