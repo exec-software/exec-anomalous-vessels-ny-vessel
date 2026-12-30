@@ -1,9 +1,10 @@
 # anomalous-vessels-ny-vessel
 
-This pre-alpha guest exercises console I/O, scheduling, display and link
-requests in Anomalous. Ny issues the requests and Matrix composes the
-reply. The assembly binding adapts them to the kernel's rite interface. This unit mounts at `vessels/ny-vessel` in
-[Anomalous](https://github.com/exec-software/exec-anomalous).
+This pre-alpha package supplies the x86-64 entry, linker script, Ny guest
+and Matrix reply used to test the native rite ABI. The guest exercises
+console I/O, scheduling, display and link requests. Dimension also links
+C and C++ programs against this binding. The package mounts at
+`vessels/ny-vessel` in [Anomalous](https://github.com/exec-software/exec-anomalous).
 
 ## Build and test
 
@@ -27,6 +28,28 @@ The register scrub, trace identifiers, payload sizes and reply checks
 apply to both forms. Use the supplied linker script to keep the helper
 next to the rite stubs. The Windows ROT13 profile exercises this option
 through `../../djinn run -- windows-x64-short-write-smoke`.
+See [ADR 0002](docs/adr/0002-compact-headers.md).
+
+## Console memory layouts
+
+Dimension selects a complete map when linking a program. The table
+shows capacities per task. The kernel allocates and guards the stack.
+
+| Link selection | Code and constants | State | Shared arena | Stack |
+| --- | ---: | ---: | ---: | ---: |
+| Default | 8 KiB | 4 KiB | 4 KiB | 4 KiB |
+| `--large` | 32 KiB | 8 KiB | 16 KiB | 4 KiB |
+| `--expanded` | 128 KiB | 640 KiB | 256 KiB | 64 KiB |
+
+Only the post-boot console loader accepts the two optional maps.
+Dimension assembles `entry.S` with `--defsym anomalous_console_large=1`
+or `--defsym anomalous_console_expanded=1` and links the matching
+runtime library. The global marker tells `vessel.ld` which addresses
+startup uses. All three use the same entry and separate RX and RW loads.
+
+Compare the loads with `readelf -lW`. Run Dimension's `make cc-large`
+and `make cc-expanded` with a matching loader to test mixed programs
+and repeated launches. See [ADR 0001](docs/adr/0001-expanded-console.md).
 
 ## Package the source
 
