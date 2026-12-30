@@ -198,6 +198,47 @@
 # count derived from it, and both drift together or not at all.
 .set display_patch_pixel_capacity, 4016
 
+# A size-constrained carrier can share the stores across all eight gates.
+# Only header construction is shared. Submission and its checked return
+# address stay at the individual call site. All callers use R15 for the
+# mailbox and need no volatile registers after preparing the header.
+.macro vessel_header operation, kind, right, size, trace
+.ifdef anomalous_ny_compact_headers
+    # Four little-endian words. The high (reserved) word stays zero.
+    movabsq $(rite_call_size | (\operation << 16) | (\kind << 32)), %rax
+    movl $\right, %edi
+    movl \size, %ecx
+    movabsq $\trace, %rdx
+    callq .Lvessel_header
+.else
+    movw $rite_call_size, rite_call_header_size(%r15)
+    movw $\operation, rite_call_operation(%r15)
+    movw $\kind, rite_call_payload_kind(%r15)
+    movw $0, rite_call_reserved(%r15)
+    movq $\right, rite_call_rights_present(%r15)
+    movl \size, rite_call_payload_size(%r15)
+    movl \size, rite_call_payload_limit(%r15)
+    movabsq $\trace, %rax
+    movq %rax, rite_call_trace_id(%r15)
+    movq %rax, rite_call_trace_id + 8(%r15)
+.endif
+.endm
+
+.ifdef anomalous_ny_compact_headers
+.if anomalous_ny_compact_headers != 1
+.error "anomalous_ny_compact_headers must equal 1"
+.endif
+.section .text.ny_vessel_header,"ax",@progbits
+.Lvessel_header:
+    movq %rax, rite_call_header_size(%r15)
+    movq %rdi, rite_call_rights_present(%r15)
+    movl %ecx, rite_call_payload_size(%r15)
+    movl %ecx, rite_call_payload_limit(%r15)
+    movq %rdx, rite_call_trace_id(%r15)
+    movq %rdx, rite_call_trace_id + 8(%r15)
+    retq
+.endif
+
 # Every GPR but R15 is zero at the gate, so the dispatcher validates a
 # complete frame rather than trusting ambient register state.
 # Share the scrubber to keep the mixed Ny/Matrix image inside its two
@@ -296,16 +337,7 @@ anomalous_rite_console_write:
 
     movabsq $vessel_mailbox_address, %r15
     movq anomalous_ny_vessel_length(%rip), %rcx
-    movw $rite_call_size, rite_call_header_size(%r15)
-    movw $rite_operation_console_write, rite_call_operation(%r15)
-    movw $rite_payload_utf8_text, rite_call_payload_kind(%r15)
-    movw $0, rite_call_reserved(%r15)
-    movq $rite_right_console_write, rite_call_rights_present(%r15)
-    movl %ecx, rite_call_payload_size(%r15)
-    movl %ecx, rite_call_payload_limit(%r15)
-    movabsq $vessel_console_trace, %rax
-    movq %rax, rite_call_trace_id(%r15)
-    movq %rax, rite_call_trace_id + 8(%r15)
+    vessel_header rite_operation_console_write, rite_payload_utf8_text, rite_right_console_write, %ecx, vessel_console_trace
     vessel_submit
 .global anomalous_ny_vessel_console_return
 anomalous_ny_vessel_console_return:
@@ -459,16 +491,7 @@ anomalous_rite_display_fill:
     # The call itself. payload_size counts the header and the body together.
     movq anomalous_ny_vessel_body_length(%rip), %rcx
     addq $display_patch_header_size, %rcx
-    movw $rite_call_size, rite_call_header_size(%r15)
-    movw $rite_operation_display_update, rite_call_operation(%r15)
-    movw $rite_payload_display_patch, rite_call_payload_kind(%r15)
-    movw $0, rite_call_reserved(%r15)
-    movq $rite_right_display_update, rite_call_rights_present(%r15)
-    movl %ecx, rite_call_payload_size(%r15)
-    movl %ecx, rite_call_payload_limit(%r15)
-    movabsq $vessel_display_trace, %rax
-    movq %rax, rite_call_trace_id(%r15)
-    movq %rax, rite_call_trace_id + 8(%r15)
+    vessel_header rite_operation_display_update, rite_payload_display_patch, rite_right_display_update, %ecx, vessel_display_trace
     vessel_submit
 .global anomalous_ny_vessel_fill_return
 anomalous_ny_vessel_fill_return:
@@ -540,16 +563,7 @@ anomalous_ny_vessel_fill_return:
 # EDX carries the exact size, including any value bytes. Each operation
 # still needs its own gate site so the kernel can check the saved RIP.
 .macro link_submit operation, kind, right, trace
-    movw $rite_call_size, rite_call_header_size(%r15)
-    movw $\operation, rite_call_operation(%r15)
-    movw $\kind, rite_call_payload_kind(%r15)
-    movw $0, rite_call_reserved(%r15)
-    movq $\right, rite_call_rights_present(%r15)
-    movl %edx, rite_call_payload_size(%r15)
-    movl %edx, rite_call_payload_limit(%r15)
-    movabsq $\trace, %rax
-    movq %rax, rite_call_trace_id(%r15)
-    movq %rax, rite_call_trace_id + 8(%r15)
+    vessel_header \operation, \kind, \right, %edx, \trace
     vessel_submit
 .endm
 
@@ -761,16 +775,7 @@ anomalous_rite_input_read:
     pushq %rax
 
     movabsq $vessel_mailbox_address, %r15
-    movw $rite_call_size, rite_call_header_size(%r15)
-    movw $rite_operation_session_input_read, rite_call_operation(%r15)
-    movw $rite_payload_session_input_request, rite_call_payload_kind(%r15)
-    movw $0, rite_call_reserved(%r15)
-    movq $rite_right_session_input_read, rite_call_rights_present(%r15)
-    movl $vessel_input_request_size, rite_call_payload_size(%r15)
-    movl $vessel_input_request_size, rite_call_payload_limit(%r15)
-    movabsq $vessel_input_trace, %rax
-    movq %rax, rite_call_trace_id(%r15)
-    movq %rax, rite_call_trace_id + 8(%r15)
+    vessel_header rite_operation_session_input_read, rite_payload_session_input_request, rite_right_session_input_read, $vessel_input_request_size, vessel_input_trace
     movw $vessel_input_request_size, vessel_input_request_structure_size(%r15)
     movw $vessel_input_version_1, vessel_input_request_version(%r15)
     movl $vessel_input_wait_if_empty, vessel_input_request_flags(%r15)
@@ -857,16 +862,7 @@ anomalous_rite_yield:
     pushq %r15
 
     movabsq $vessel_mailbox_address, %r15
-    movw $rite_call_size, rite_call_header_size(%r15)
-    movw $rite_operation_task_yield, rite_call_operation(%r15)
-    movw $rite_payload_none, rite_call_payload_kind(%r15)
-    movw $0, rite_call_reserved(%r15)
-    movq $rite_right_task_yield, rite_call_rights_present(%r15)
-    movl $0, rite_call_payload_size(%r15)
-    movl $0, rite_call_payload_limit(%r15)
-    movabsq $vessel_yield_trace, %rax
-    movq %rax, rite_call_trace_id(%r15)
-    movq %rax, rite_call_trace_id + 8(%r15)
+    vessel_header rite_operation_task_yield, rite_payload_none, rite_right_task_yield, $0, vessel_yield_trace
     vessel_submit
 .global anomalous_ny_vessel_yield_return
 anomalous_ny_vessel_yield_return:
@@ -991,16 +987,7 @@ anomalous_ny_vessel_entry:
     movq anomalous_ny_vessel_status(%rip), %rax
     movl %eax, rite_payload(%r15)
     movl $0, rite_payload + 4(%r15)
-    movw $rite_call_size, rite_call_header_size(%r15)
-    movw $rite_operation_task_exit, rite_call_operation(%r15)
-    movw $rite_payload_exit_status, rite_call_payload_kind(%r15)
-    movw $0, rite_call_reserved(%r15)
-    movq $rite_right_task_exit, rite_call_rights_present(%r15)
-    movl $8, rite_call_payload_size(%r15)
-    movl $8, rite_call_payload_limit(%r15)
-    movabsq $vessel_exit_trace, %rax
-    movq %rax, rite_call_trace_id(%r15)
-    movq %rax, rite_call_trace_id + 8(%r15)
+    vessel_header rite_operation_task_exit, rite_payload_exit_status, rite_right_task_exit, $8, vessel_exit_trace
     vessel_submit
 # Exit commits terminally: the kernel consumes the saved continuation and no
 # reply is observable, so this address must never execute.

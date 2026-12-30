@@ -20,6 +20,7 @@ SECTIONS {
     .text : ALIGN(16) {
         KEEP(*(.text.ny_vessel_entry))
         KEEP(*(.text.ny_vessel_rite))
+        KEEP(*(.text.ny_vessel_header))
         . = ALIGN(16);
         anomalous_ny_vessel_compiledcode_start = .;
         *(.text .text.* .ltext .ltext.*)
