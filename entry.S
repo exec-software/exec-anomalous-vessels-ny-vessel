@@ -29,8 +29,21 @@
 # anything needed across one lives in the vessel's own writable cell.
 
 .set vessel_rite_gate_vector, 0xf3
-# The console loader can opt into the larger map at assembly time. The
-# absolute marker lets the linker select the same layout for this binding.
+# Post-boot programs select one complete map. Publish the same choice to
+# the linker and catalog inspector through a global absolute marker.
+.ifdef anomalous_console_expanded
+.ifdef anomalous_console_large
+.error "select exactly one console layout"
+.endif
+.if anomalous_console_expanded != 1
+.error "anomalous_console_expanded must equal 1"
+.endif
+.global anomalous_ny_vessel_expanded
+.set anomalous_ny_vessel_expanded, 1
+.set vessel_mailbox_address, 0x0000600000101000
+.set vessel_arena_address, 0x00006000000c1000
+.set vessel_arena_size, 0x40000
+.else
 .ifdef anomalous_console_large
 .if anomalous_console_large != 1
 .error "anomalous_console_large must equal 1"
@@ -44,6 +57,7 @@
 .set vessel_mailbox_address, 0x0000600000005000
 .set vessel_arena_address, 0x0000600000004000
 .set vessel_arena_size, 0x1000
+.endif
 .endif
 
 .set rite_call_header_size, 0

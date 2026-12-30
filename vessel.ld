@@ -4,8 +4,8 @@
    model: the small one materializes every address as a 32-bit absolute and
    cannot be linked here at all.
 
-   Both layouts use one code extent. The ordinary binding reserves two
-   pages. Only the large post-boot console binding selects eight pages. */
+   The default binding reserves two code pages. Post-boot console
+   bindings can select eight or thirty-two code pages. */
 OUTPUT_FORMAT(elf64-x86-64)
 OUTPUT_ARCH(i386:x86-64)
 ENTRY(anomalous_ny_vessel_entry)
@@ -27,7 +27,8 @@ SECTIONS {
     .rodata : ALIGN(16) { *(.rodata .rodata.* .lrodata .lrodata.*) } :image
     anomalous_ny_vessel_image_end = .;
 
-    . = DEFINED(anomalous_ny_vessel_large) ? 0x600000009000 : 0x600000003000;
+    . = DEFINED(anomalous_ny_vessel_expanded) ? 0x600000021000 :
+        DEFINED(anomalous_ny_vessel_large) ? 0x600000009000 : 0x600000003000;
     .bss (NOLOAD) : ALIGN(16) {
         anomalous_ny_vessel_state_start = .;
         KEEP(*(.bss.ny_vessel_state))
@@ -37,10 +38,12 @@ SECTIONS {
 
     /* The host checks this exact extent against the binding. The arena
        occupies separate pages after all zero-initialized state. */
-    . = DEFINED(anomalous_ny_vessel_large) ? 0x60000000b000 : 0x600000004000;
+    . = DEFINED(anomalous_ny_vessel_expanded) ? 0x6000000c1000 :
+        DEFINED(anomalous_ny_vessel_large) ? 0x60000000b000 : 0x600000004000;
     .arena (NOLOAD) : {
         anomalous_ny_vessel_arena_start = .;
-        . += DEFINED(anomalous_ny_vessel_large) ? 0x4000 : 0x1000;
+        . += DEFINED(anomalous_ny_vessel_expanded) ? 0x40000 :
+        DEFINED(anomalous_ny_vessel_large) ? 0x4000 : 0x1000;
         anomalous_ny_vessel_arena_end = .;
     } :state
 
@@ -55,20 +58,25 @@ SECTIONS {
     }
     /DISCARD/ : { *(.comment .eh_frame .eh_frame.* .eh_frame_hdr .note.GNU-stack .note.gnu.property) }
 }
+ASSERT(!(DEFINED(anomalous_ny_vessel_large) && DEFINED(anomalous_ny_vessel_expanded)),
+       "Ny vessel has conflicting console layouts")
 ASSERT(anomalous_ny_vessel_entry == 0x600000001000, "Ny vessel entry moved")
 ASSERT(anomalous_ny_vessel_image_end <= anomalous_ny_vessel_state_start,
        "Ny vessel RX exceeds the selected code extent")
 ASSERT(anomalous_ny_vessel_compiledcode_end > anomalous_ny_vessel_compiledcode_start,
        "Ny vessel compiled code is absent")
 ASSERT(anomalous_ny_vessel_state_start ==
-       (DEFINED(anomalous_ny_vessel_large) ? 0x600000009000 : 0x600000003000),
+       (DEFINED(anomalous_ny_vessel_expanded) ? 0x600000021000 :
+        DEFINED(anomalous_ny_vessel_large) ? 0x600000009000 : 0x600000003000),
        "Ny vessel state moved")
 ASSERT(anomalous_ny_vessel_state_end <= anomalous_ny_vessel_arena_start,
        "Ny vessel state exceeds the selected extent")
 ASSERT(anomalous_ny_vessel_arena_start ==
-       (DEFINED(anomalous_ny_vessel_large) ? 0x60000000b000 : 0x600000004000),
+       (DEFINED(anomalous_ny_vessel_expanded) ? 0x6000000c1000 :
+        DEFINED(anomalous_ny_vessel_large) ? 0x60000000b000 : 0x600000004000),
        "Ny vessel arena moved")
 ASSERT(anomalous_ny_vessel_arena_end ==
-       (DEFINED(anomalous_ny_vessel_large) ? 0x60000000f000 : 0x600000005000),
+       (DEFINED(anomalous_ny_vessel_expanded) ? 0x600000101000 :
+        DEFINED(anomalous_ny_vessel_large) ? 0x60000000f000 : 0x600000005000),
        "Ny vessel arena must end at the mailbox")
 ASSERT(SIZEOF(.forbidden) == 0, "Ny vessel has unsupported sections")
