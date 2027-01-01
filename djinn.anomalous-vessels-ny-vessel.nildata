@@ -2,13 +2,14 @@ nildata 1
 object
   schema is "djinn.project.v1"
   name is "anomalous-vessels-ny-vessel"
-  version is "v2"
+  version is "v3"
   build is an object
     driver is "project-unit"
     licenseFile is "license"
     versionFile is "version"
     packageFiles is an array
       item is "docs/adr/0001-expanded-console.md"
+      item is "docs/adr/0002-compact-headers.md"
       item is "entry.S"
       item is "readme.md"
       item is "reply.matrix"
