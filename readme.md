@@ -1,21 +1,34 @@
 # anomalous-vessels-ny-vessel
 
 This pre-alpha package supplies the x86-64 entry, linker script, Ny guest
-and Matrix reply used to test the native rite ABI. It mounts at
+and Matrix reply used to test the native rite ABI. The guest exercises
+console I/O, scheduling, display and link requests. Dimension also links
+C and C++ programs against this binding. The package mounts at
 `vessels/ny-vessel` in [Anomalous](https://github.com/exec-software/exec-anomalous).
-The Dimension C and C++ toolchain also links against this binding.
 
 ## Build and test
 
 Run `./setup.sh --components` in the Anomalous root to fetch the reviewed
 revisions. The root supplies the workspace, toolchain selection and integration
 targets. Follow its prerequisites for the selected target. To try local changes,
-edit the mounted checkout and run these commands from this unit's directory.
+use a separate clone and test the resulting pin from the unit's directory.
 
 ```sh
 ../../djinn run -- ny-vessel-image
 ../../djinn run -- ny-vessel-smoke
 ```
+
+## Build a compact binding
+
+The default assembly emits each request header inline. Carriers with a
+fixed code budget can define `anomalous_ny_compact_headers=1` before
+assembling `entry.S`. This shares the stores for the 40-byte header
+and preserves the separate interrupt and return address at every gate.
+The register scrub, trace identifiers, payload sizes and reply checks
+apply to both forms. Use the supplied linker script to keep the helper
+next to the rite stubs. The Windows ROT13 profile exercises this option
+through `../../djinn run -- windows-x64-short-write-smoke`.
+See [ADR 0002](docs/adr/0002-compact-headers.md).
 
 ## Console memory layouts
 
